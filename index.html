@@ -263,10 +263,18 @@ audio{width:100%;margin-top:8px;height:40px}
     </div>
     <div class="card">
       <h3>영상</h3>
-      <button class="btn" data-act="ytPaste">복사한 유튜브 링크 바로 불러오기</button>
+      <div class="seg" id="shRecoSeg">
+        <button data-act="shRecoStage" data-st="1">1단계</button>
+        <button data-act="shRecoStage" data-st="2">2단계</button>
+        <button data-act="shRecoStage" data-st="3">3단계</button>
+      </div>
+      <div class="tiny" id="shRecoSrc" style="margin:8px 2px 10px"></div>
+      <button class="btn" data-act="shReco" id="shRecoBtn">레벨에 맞는 영상 불러오기</button>
+      <div class="gap"></div>
+      <button class="btn ghost sm" style="width:100%" data-act="ytPaste">복사한 링크로 불러오기</button>
       <div class="gap"></div>
       <div class="row"><input type="url" id="ytUrl" placeholder="또는 여기에 링크 붙여넣기" autocomplete="off"><button class="btn sm inline sec" data-act="ytLoad">불러오기</button></div>
-      <div class="video-wrap"><div id="ytHost"></div><div class="vph" id="ytPh">링크를 붙여넣으면 여기서 재생돼요</div></div>
+      <div class="video-wrap"><div id="ytHost"></div><div class="vph" id="ytPh">레벨에 맞는 영상을 불러오거나 링크를 붙여넣으세요</div></div>
       <div class="ctrl-grid">
         <button class="btn ghost" data-act="ytRate" data-r="0.75" id="rate075">0.75x</button>
         <button class="btn ghost" data-act="ytRate" data-r="1" id="rate1">1x</button>
@@ -1100,33 +1108,87 @@ function parseYT(url) {
   return m ? m[1] : null;
 }
 function curVideo() { return S.videos.find(v => v.id === S.currentVideo) || null; }
-async function ytLoad(url) {
+function ensurePlayer(vid) {
+  if (SH.readyPromise) return SH.readyPromise;
+  SH.readyPromise = loadYT().then(() => new Promise(res => {
+    $('#ytPh').style.display = 'none';
+    const opts = {
+      width: '100%', height: '100%',
+      playerVars: { playsinline: 1, rel: 0, modestbranding: 1 },
+      events: {
+        onReady: () => { SH.ready = true; res(); captureTitle(); },
+        onStateChange: e => { if (e.data === 5 && SH.onCued) SH.onCued(); captureTitle(); },
+        onError: () => { if (!SH.onCued) toast('이 영상은 퍼가기가 막혀 있을 수 있어요'); }
+      }
+    };
+    if (vid) opts.videoId = vid;
+    SH.player = new YT.Player('ytHost', opts);
+    clearInterval(SH.loopTimer);
+    SH.loopTimer = setInterval(abLoopCheck, 150);
+  }));
+  SH.readyPromise.catch(() => { SH.readyPromise = null; });
+  return SH.readyPromise;
+}
+async function ytLoad(url, fallbackTitle) {
   const vid = parseYT(url);
   if (!vid) { toast('유튜브 링크를 확인해 주세요'); return; }
   let v = S.videos.find(x => x.vid === vid);
   if (!v) {
-    v = { id: uid(), vid, url: 'https://youtu.be/' + vid, title: '', script: '', dates: [], count: 0, added: todayStr() };
+    v = { id: uid(), vid, url: 'https://youtu.be/' + vid, title: fallbackTitle || '', script: '', dates: [], count: 0, added: todayStr() };
     S.videos.unshift(v);
   }
   S.currentVideo = v.id; save();
   SH.a = SH.b = null; SH.loop = false;
   $('#ytUrl').value = '';
+  SH.autoTried = true;
   renderShadow();
-  try { await loadYT(); } catch (e) { toast('유튜브 플레이어를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'); return; }
-  $('#ytPh').style.display = 'none';
-  if (SH.player && SH.ready) { SH.player.cueVideoById(vid); SH.player.setPlaybackRate(SH.rate); return; }
-  if (SH.player) { SH.pending = vid; return; }
-  SH.player = new YT.Player('ytHost', {
-    videoId: vid, width: '100%', height: '100%',
-    playerVars: { playsinline: 1, rel: 0, modestbranding: 1 },
-    events: {
-      onReady: () => { SH.ready = true; if (SH.pending && SH.pending !== vid) { SH.player.cueVideoById(SH.pending); } SH.pending = null; captureTitle(); },
-      onStateChange: () => { captureTitle(); },
-      onError: () => toast('이 영상은 퍼가기가 막혀 있을 수 있어요')
-    }
+  const fresh = !SH.player;
+  try { await ensurePlayer(vid); } catch (e) { toast('유튜브 플레이어를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'); return; }
+  if (!fresh || (SH.player.getVideoData && SH.player.getVideoData().video_id !== vid)) SH.player.cueVideoById(vid);
+  try { SH.player.setPlaybackRate(SH.rate); } catch (e) {}
+}
+const LEVEL_SOURCES = {
+  1: { name: 'English with Lucy', ch: 'UCz4tgANd4yy8Oe0iXCdSWfA' },
+  2: { name: 'Speak English With Vanessa', ch: 'UCxJGMJbjokfnr2-s4_RXPxQ' },
+  3: { name: 'BBC Learning English', ch: 'UCHaHD477h-FeBbVh9Sh7syA' }
+};
+const SH_CACHE = {};
+let shRecStage = null;
+function fetchPlaylistIds(list) {
+  return new Promise(res => {
+    let done = false;
+    const read = () => { try { return SH.player.getPlaylist() || []; } catch (e) { return []; } };
+    const fin = ids => { if (done) return; done = true; SH.onCued = null; clearInterval(poll); res(ids); };
+    SH.onCued = () => setTimeout(() => { const ids = read(); if (ids.length) fin(ids); }, 300);
+    const poll = setInterval(() => { const ids = read(); if (ids.length && ids.indexOf('') < 0) fin(ids); }, 700);
+    try { SH.player.cuePlaylist({ listType: 'playlist', list, index: 0 }); } catch (e) { fin([]); }
+    setTimeout(() => fin(read()), 8000);
   });
-  clearInterval(SH.loopTimer);
-  SH.loopTimer = setInterval(abLoopCheck, 150);
+}
+async function recommendVideo(stage) {
+  const src = LEVEL_SOURCES[stage];
+  const btn = $('#shRecoBtn'); if (btn) { btn.disabled = true; btn.textContent = '영상 찾는 중…'; }
+  try {
+    await ensurePlayer();
+    let ids = SH_CACHE[stage];
+    if (!ids || !ids.length) {
+      const tail = src.ch.slice(2);
+      ids = await fetchPlaylistIds('UULF' + tail);
+      if (!ids.length) ids = await fetchPlaylistIds('UU' + tail);
+      SH_CACHE[stage] = ids;
+    }
+    if (!ids.length) { toast('영상을 찾지 못했어요. 잠시 뒤 다시 눌러 주세요'); return; }
+    const seen = new Set(S.videos.map(v => v.vid));
+    const recent = ids.slice(0, 40);
+    const pool = recent.filter(id => !seen.has(id));
+    const list = pool.length ? pool : recent;
+    await ytLoad(list[Math.floor(Math.random() * list.length)], src.name + ' 영상');
+    toast(src.name + '에서 골랐어요');
+  } catch (e) {
+    toast('유튜브 플레이어를 불러오지 못했어요');
+  } finally {
+    const b = $('#shRecoBtn'); if (b) { b.disabled = false; b.textContent = '레벨에 맞는 영상 불러오기'; }
+  }
 }
 function captureTitle() {
   try {
@@ -1152,6 +1214,7 @@ function renderShadow() {
   if (!SH.player && !SH.autoTried && curVideo()) { SH.autoTried = true; ytLoad(curVideo().vid); return; }
   $('#ytPh').style.display = SH.player ? 'none' : 'flex';
   renderAB();
+  renderReco();
   renderShadowLists();
   renderTakes();
   updateShTimer();
@@ -1159,6 +1222,11 @@ function renderShadow() {
   $('#channels').innerHTML = [1, 2, 3].map(s => `<div class="ch ${s === st ? 'now' : ''}">
     <div class="chh"><span>${STAGES[s].weeks} · ${STAGES[s].name}</span>${s === st ? '<span class="pill s' + s + '">지금</span>' : ''}</div>
     ${CHANNELS[s].map(c => `<b>${esc(c[0])}</b><small>${esc(c[1])}</small>`).join('<div style="height:6px"></div>')}</div>`).join('');
+}
+function renderReco() {
+  const st = shRecStage || plan().stage;
+  $$('#shRecoSeg button').forEach(b => b.classList.toggle('on', +b.dataset.st === st));
+  $('#shRecoSrc').textContent = STAGES[st].weeks + ' · ' + LEVEL_SOURCES[st].name + '의 최근 영상 중 아직 안 해 본 것을 골라요';
 }
 function renderShadowLists() {
   const v = curVideo();
@@ -1523,6 +1591,8 @@ const A = {
   },
 
   ytLoad: () => ytLoad($('#ytUrl').value),
+  shRecoStage: el => { shRecStage = +el.dataset.st; renderReco(); },
+  shReco: () => { unlockAudio(); recommendVideo(shRecStage || plan().stage); },
   ytPaste: async () => {
     let t = '';
     try { t = await navigator.clipboard.readText(); } catch (e) { toast('클립보드를 읽지 못했어요. 아래 칸에 길게 눌러 붙여넣어 주세요'); $('#ytUrl').focus(); return; }
