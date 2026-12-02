@@ -263,7 +263,9 @@ audio{width:100%;margin-top:8px;height:40px}
     </div>
     <div class="card">
       <h3>영상</h3>
-      <div class="row"><input type="url" id="ytUrl" placeholder="유튜브 링크 붙여넣기" autocomplete="off"><button class="btn sm inline" data-act="ytLoad">불러오기</button></div>
+      <button class="btn" data-act="ytPaste">복사한 유튜브 링크 바로 불러오기</button>
+      <div class="gap"></div>
+      <div class="row"><input type="url" id="ytUrl" placeholder="또는 여기에 링크 붙여넣기" autocomplete="off"><button class="btn sm inline sec" data-act="ytLoad">불러오기</button></div>
       <div class="video-wrap"><div id="ytHost"></div><div class="vph" id="ytPh">링크를 붙여넣으면 여기서 재생돼요</div></div>
       <div class="ctrl-grid">
         <button class="btn ghost" data-act="ytRate" data-r="0.75" id="rate075">0.75x</button>
@@ -1521,6 +1523,12 @@ const A = {
   },
 
   ytLoad: () => ytLoad($('#ytUrl').value),
+  ytPaste: async () => {
+    let t = '';
+    try { t = await navigator.clipboard.readText(); } catch (e) { toast('클립보드를 읽지 못했어요. 아래 칸에 길게 눌러 붙여넣어 주세요'); $('#ytUrl').focus(); return; }
+    if (!parseYT(t)) return toast('복사된 내용이 유튜브 링크가 아니에요');
+    ytLoad(t);
+  },
   ytRate: el => { SH.rate = +el.dataset.r; try { SH.player && SH.player.setPlaybackRate(SH.rate); } catch (e) {} renderAB(); },
   ytBack: () => { const t = ytTime(); if (t != null) SH.player.seekTo(Math.max(0, t - 5), true); },
   ytA: () => { const t = ytTime(); if (t == null) return toast('영상을 먼저 불러와 주세요'); SH.a = t; if (SH.b != null && SH.b <= t) SH.b = null; SH.loop = SH.b != null; renderAB(); },
@@ -1634,11 +1642,23 @@ document.addEventListener('change', e => {
   if (e.target.id === 'spRecToggle') { S.settings.recordSpeak = e.target.checked; save(); }
 });
 $('#ytUrl').addEventListener('keydown', e => { if (e.key === 'Enter') ytLoad(e.target.value); });
+$('#ytUrl').addEventListener('input', e => { if (parseYT(e.target.value)) ytLoad(e.target.value); });
 
 /* ========== 시작 ========== */
 $('#fillers').innerHTML = FILLERS.map(f => `<div class="fcard"><b>${esc(f[0])}</b><small>${esc(f[1])}</small></div>`).join('');
 if (S.currentVideo && curVideo()) { /* 영상은 쉐도잉 탭을 열 때 사용자가 다시 불러오기 전까지 목록에서 선택 */ }
-showTab('today');
+(function () {
+  let yt = null;
+  try {
+    const q = new URLSearchParams(location.search);
+    yt = q.get('yt') || q.get('url') || q.get('text');
+    if (!yt && location.hash.startsWith('#yt=')) yt = decodeURIComponent(location.hash.slice(4));
+  } catch (e) {}
+  if (yt && parseYT(yt)) {
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    showTab('shadow'); ytLoad(yt);
+  } else showTab('today');
+})();
 </script>
 </body>
 </html>
