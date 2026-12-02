@@ -1115,12 +1115,12 @@ async function ytLoad(url) {
   try { await loadYT(); } catch (e) { toast('유튜브 플레이어를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'); return; }
   $('#ytPh').style.display = 'none';
   if (SH.player && SH.ready) { SH.player.cueVideoById(vid); SH.player.setPlaybackRate(SH.rate); return; }
-  if (SH.player) return;
+  if (SH.player) { SH.pending = vid; return; }
   SH.player = new YT.Player('ytHost', {
     videoId: vid, width: '100%', height: '100%',
     playerVars: { playsinline: 1, rel: 0, modestbranding: 1 },
     events: {
-      onReady: () => { SH.ready = true; captureTitle(); },
+      onReady: () => { SH.ready = true; if (SH.pending && SH.pending !== vid) { SH.player.cueVideoById(SH.pending); } SH.pending = null; captureTitle(); },
       onStateChange: () => { captureTitle(); },
       onError: () => toast('이 영상은 퍼가기가 막혀 있을 수 있어요')
     }
@@ -1656,7 +1656,7 @@ if (S.currentVideo && curVideo()) { /* 영상은 쉐도잉 탭을 열 때 사용
   } catch (e) {}
   if (yt && parseYT(yt)) {
     try { history.replaceState(null, '', location.pathname); } catch (e) {}
-    showTab('shadow'); ytLoad(yt);
+    SH.autoTried = true; showTab('shadow'); ytLoad(yt);
   } else showTab('today');
 })();
 </script>
