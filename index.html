@@ -35,7 +35,7 @@ body.speak-tab{padding-bottom:calc(84px + 86px + env(safe-area-inset-bottom))}
 .btn.danger{background:var(--bad-soft);color:var(--bad)}
 .btn.okb{background:var(--ok);color:#fff}
 .btn.sm{min-height:44px;font-size:15px;border-radius:12px;padding:0 14px}
-.btn.inline{width:auto}
+.btn.inline{width:auto;white-space:nowrap;flex-shrink:0}
 .btn:disabled{opacity:.38;pointer-events:none}
 .row{display:flex;gap:10px}
 .row>*{flex:1;min-width:0}
@@ -292,7 +292,7 @@ audio{width:100%;margin-top:8px;height:40px}
     </div>
     <div class="card" id="shCurCard"></div>
     <div class="card"><h3>저장한 영상</h3><div id="videoList"></div></div>
-    <div class="card"><h3>단계별 추천 채널</h3><div id="channels"></div></div>
+    <div class="card"><h3>단계별 추천 영상 <small>탭하면 바로 재생</small></h3><div id="channels"></div></div>
   </section>
 
   <!-- 읽기 -->
@@ -1147,48 +1147,54 @@ async function ytLoad(url, fallbackTitle) {
   if (!fresh || (SH.player.getVideoData && SH.player.getVideoData().video_id !== vid)) SH.player.cueVideoById(vid);
   try { SH.player.setPlaybackRate(SH.rate); } catch (e) {}
 }
-const LEVEL_SOURCES = {
-  1: { name: 'English with Lucy', ch: 'UCz4tgANd4yy8Oe0iXCdSWfA' },
-  2: { name: 'Speak English With Vanessa', ch: 'UCxJGMJbjokfnr2-s4_RXPxQ' },
-  3: { name: 'BBC Learning English', ch: 'UCHaHD477h-FeBbVh9Sh7syA' }
+const SHADOW_LIB = {
+  1: [
+    { id: 'x-0WIrRZGIE', t: 'Ordering Coffee', d: '카페 주문 대화 · A2' },
+    { id: 'gjqSL3_0zCs', t: 'Fast Food & Small Talk About Work', d: '식당 + 일 이야기 스몰토크 · A2' },
+    { id: 'T_7A4cKOslc', t: 'Business Partner A2 · 1.4.1', d: '사무실 첫인사와 소개 · A2' },
+    { id: 'SkAE_qoGcHk', t: 'Business Partner A2+ · 2.3.2', d: '채용 논의 대화 · A2' },
+    { id: 'XPUfKfa0RiU', t: 'Business Partner A2+ · 2.3.3', d: '후보자 조건 정리 대화 · A2' },
+    { id: 'DnjL9lZ9TpQ', t: 'Business Partner A2 · 5.4.1', d: '회의·고객 이야기 · A2' }
+  ],
+  2: [
+    { id: 'ry9SYnV3svc', t: 'Small Talk | Everyday English', d: '일상 스몰토크 · B1' },
+    { id: 'haAwA7ACFXI', t: 'Everyday English Conversations', d: '짧은 생활 대화 · B1' },
+    { id: 'TD5cSLbHSdk', t: 'Talking About Your Job', d: '내 업무 설명하기 · B1' },
+    { id: '5kC0EJfOkyg', t: 'Scheduling an Appointment', d: '전화로 회의 일정 잡기 · B1' },
+    { id: 'GZ7HHYsE2_0', t: 'Business Partner B1+ · 4.3.2', d: '프로젝트 지연 대화 · B1' },
+    { id: '7M-7kLbACxk', t: 'At the Bakery', d: '가게 대화 · B1~B2' }
+  ],
+  3: [
+    { id: 'UHCgzff8X3U', t: 'Marketing Meeting', d: '아이디어 회의 · B2' },
+    { id: 'z-8o9sp8YIA', t: 'Business Meeting Conversation', d: '정식 회의 진행 · B2~C1' },
+    { id: 'ILDn6RNUVY0', t: 'English for Sales', d: '분기 실적 논의 · C1' }
+  ]
 };
-const SH_CACHE = {};
+const READ_LIB = [
+  { id: 'r1', st: 1, k: '우화', t: 'The Ant and the Grasshopper', x: `It was a hot summer day. A grasshopper was singing in the field. He saw an ant carrying a big piece of corn. "Why are you working so hard?" asked the grasshopper. "Come and sing with me." "I am saving food for the winter," said the ant. "You should do the same." The grasshopper laughed. "Winter is a long time away. We have lots of food now." The ant did not answer. She went back to work. When winter came, the field was cold and white. The grasshopper had nothing to eat. He went to the ant's house and asked for some corn. The ant gave him a little food and said, "Next summer, work a little and sing a little."` },
+  { id: 'r2', st: 1, k: '우화', t: 'The Lion and the Mouse', x: `A lion was sleeping under a tree. A small mouse ran across his face and woke him up. The lion caught the mouse with his big paw. "Please let me go," said the mouse. "One day I will help you." The lion laughed. "How can a little mouse help a lion?" But he opened his paw and let the mouse go. A few days later, some hunters caught the lion in a net. He pulled and pulled, but he could not get out. He roared loudly. The mouse heard him and came running. She bit the ropes of the net, one by one, until there was a big hole. The lion walked out. "Thank you, my friend," he said. "Small friends can be great friends."` },
+  { id: 'r3', st: 1, k: '회사', t: 'The New Coffee Machine', x: `On Monday morning, there was a new coffee machine in our office kitchen. Everyone was excited, but nobody knew how to use it. Jenny pressed the big green button. The machine made a loud noise, and hot water came out. There was no coffee. Mark read the instructions. "You need to put the cup here first," he said. He tried again, and this time it worked. Soon there was a long line in the kitchen. People talked about the weekend while they waited. Our manager came in and smiled. "I think this machine is good for teamwork," she said. Now we meet in the kitchen every morning at nine, and the coffee tastes much better than before.` },
+  { id: 'r4', st: 1, k: '출장', t: 'My First Business Trip', x: `Last spring, I went on my first business trip to Singapore. I was nervous because I had to speak English all day. On the first day, I got lost at the train station. I asked a woman for help, and she showed me the way. At the meeting, I spoke slowly and used simple words. When I didn't understand something, I said, "Sorry, could you say that again?" People were very kind. After the meeting, our client took us to a food market. We ate spicy noodles and talked about our families. On the plane home, I felt tired but happy. I learned that my English doesn't need to be perfect. It just needs to be clear.` },
+  { id: 'r5', st: 2, k: '고전 단편', t: 'The Gift (after O. Henry)', x: `Della had only one dollar and eighty-seven cents, and tomorrow was Christmas. She wanted to buy a special gift for her husband, Jim. Jim had a beautiful gold watch, but it had no chain. Della had something beautiful too: her long brown hair. She looked in the mirror for a long time. Then she went to a shop and sold her hair. With the money, she bought a gold chain for Jim's watch. That evening, Jim came home and stared at her short hair. He slowly took out a small box. Inside were expensive combs for her long hair. "I sold my watch to buy them," he said. They looked at each other and laughed. Their gifts were useless now, but their love was not.` },
+  { id: 'r6', st: 2, k: '우화', t: 'The Boy Who Cried Wolf', x: `A young shepherd boy looked after sheep near a small village. The days were long and boring, so one afternoon he decided to have some fun. He ran toward the village and shouted, "Wolf! Wolf! A wolf is attacking the sheep!" The villagers dropped their work and ran up the hill to help. When they arrived, there was no wolf, and the boy was laughing. A week later, he did the same thing again, and again the villagers came running. They were angry when they realized it was another joke. Then one evening, a real wolf came out of the forest. The boy screamed for help, but this time nobody came. People had stopped believing him. Once you lose people's trust, it is very hard to get it back.` },
+  { id: 'r7', st: 2, k: '회사', t: 'The Late Report', x: `Daniel was a project manager at a design company. On Thursday afternoon, his team leader asked for a report by Friday morning. Daniel said yes, but he already had three meetings that day. He worked until midnight and still did not finish. On Friday morning, he made a decision. He called his team leader and explained the situation honestly. "I can send you the main numbers by ten and the full report by three," he said. His team leader was quiet for a moment. Then she said, "Thank you for telling me early. That works." Daniel learned something important that day. Saying yes to everything is not always helpful. Clear communication is often more valuable than working late.` },
+  { id: 'r8', st: 2, k: '회사', t: 'Small Talk Before the Meeting', x: `Mina used to hate the five minutes before an online meeting. Everyone joined the call, turned on their cameras, and waited in silence. She never knew what to say, so she usually checked her email. One day, her colleague from London started the meeting by asking, "How's the weather in Seoul?" Mina told him it was snowing, and he said it was raining, as usual. Everyone laughed. After that, Mina tried to ask one simple question before each meeting. "Did you have a good weekend?" "Are you busy this week?" The questions were small, but the meetings felt different. People were more relaxed, and they shared ideas more openly. Mina realized that small talk is not a waste of time. It builds trust.` },
+  { id: 'r9', st: 3, k: '동화', t: "The Emperor's New Clothes", x: `There was once an emperor who cared more about clothes than about his people. One day, two clever men arrived at the palace. They said they could make cloth so special that foolish people could not see it. The emperor paid them a lot of money. The men pretended to work on empty machines for weeks. When the emperor's ministers came to check, they saw nothing, but they were afraid to say so. "It's beautiful," they lied. Finally, the emperor wore his "new clothes" in a parade through the city. The crowd cheered because nobody wanted to look foolish. Then a small child shouted, "But he isn't wearing anything!" Soon everyone was laughing. Sometimes the most important voice in the room is the one that simply tells the truth.` },
+  { id: 'r10', st: 3, k: '의견', t: 'Home or Office?', x: `When my company allowed us to work from home three days a week, I was excited. I saved two hours of commuting every day, and I could focus without people interrupting me. However, after a few months, I noticed some problems. I felt disconnected from my team, and new employees found it hard to ask questions. Small problems that we used to solve in five minutes at someone's desk now took a whole day of messages. In my opinion, the best solution is a balance. Home is great for deep, quiet work, such as writing reports. The office is better for brainstorming, training and building relationships. The real question is not where we work, but which kind of work we are doing.` },
+  { id: 'r11', st: 3, k: '리더십', t: 'The Leader Who Listened', x: `When Sarah became the head of a new design team, she had many ideas. In her first meeting, she wanted to present a big plan for the next year. Instead, she decided to do something different. She asked each person three questions: What is working well? What is frustrating you? What would you change first? For two weeks, she mostly listened and took notes. Some people were surprised. They expected a new leader to give orders. But when Sarah finally shared her plan, it included many of their ideas. The team felt that the plan belonged to them, not just to her. As a result, they worked harder to make it succeed. Good leaders don't just speak well. They listen first.` },
+  { id: 'r12', st: 3, k: '의견', t: 'Can We Trust AI?', x: `Last year, our team started using AI tools to write first drafts of reports and presentations. At first, the results were impressive. A task that used to take a whole morning took twenty minutes. But soon we found a problem. The AI sometimes included facts that sounded correct but were completely wrong. One draft even mentioned a product that our company never made. Now we have a simple rule: the AI can write the first version, but a person must check every number and every name. I think AI will not take our jobs, at least not soon. It will change them. The most valuable skill will be knowing what to ask, and knowing when the answer is wrong.` }
+];
 let shRecStage = null;
-function fetchPlaylistIds(list) {
-  return new Promise(res => {
-    let done = false;
-    const read = () => { try { return SH.player.getPlaylist() || []; } catch (e) { return []; } };
-    const fin = ids => { if (done) return; done = true; SH.onCued = null; clearInterval(poll); res(ids); };
-    SH.onCued = () => setTimeout(() => { const ids = read(); if (ids.length) fin(ids); }, 300);
-    const poll = setInterval(() => { const ids = read(); if (ids.length && ids.indexOf('') < 0) fin(ids); }, 700);
-    try { SH.player.cuePlaylist({ listType: 'playlist', list, index: 0 }); } catch (e) { fin([]); }
-    setTimeout(() => fin(read()), 8000);
-  });
-}
 async function recommendVideo(stage) {
-  const src = LEVEL_SOURCES[stage];
-  const btn = $('#shRecoBtn'); if (btn) { btn.disabled = true; btn.textContent = '영상 찾는 중…'; }
-  try {
-    await ensurePlayer();
-    let ids = SH_CACHE[stage];
-    if (!ids || !ids.length) {
-      const tail = src.ch.slice(2);
-      ids = await fetchPlaylistIds('UULF' + tail);
-      if (!ids.length) ids = await fetchPlaylistIds('UU' + tail);
-      SH_CACHE[stage] = ids;
-    }
-    if (!ids.length) { toast('영상을 찾지 못했어요. 잠시 뒤 다시 눌러 주세요'); return; }
-    const seen = new Set(S.videos.map(v => v.vid));
-    const recent = ids.slice(0, 40);
-    const pool = recent.filter(id => !seen.has(id));
-    const list = pool.length ? pool : recent;
-    await ytLoad(list[Math.floor(Math.random() * list.length)], src.name + ' 영상');
-    toast(src.name + '에서 골랐어요');
-  } catch (e) {
-    toast('유튜브 플레이어를 불러오지 못했어요');
-  } finally {
-    const b = $('#shRecoBtn'); if (b) { b.disabled = false; b.textContent = '레벨에 맞는 영상 불러오기'; }
-  }
+  const list = SHADOW_LIB[stage];
+  const seen = new Set(S.videos.map(v => v.vid));
+  const fresh = list.filter(x => !seen.has(x.id));
+  const pool = fresh.length ? fresh : list;
+  const cur = curVideo();
+  const choices = pool.length > 1 && cur ? pool.filter(x => x.id !== cur.vid) : pool;
+  const pick = choices[Math.floor(Math.random() * choices.length)];
+  await ytLoad(pick.id, pick.t);
+  if (!fresh.length) toast('이 단계 영상을 모두 한 번씩 저장했어요. 반복 연습해 보세요');
 }
 function captureTitle() {
   try {
@@ -1219,14 +1225,15 @@ function renderShadow() {
   renderTakes();
   updateShTimer();
   const st = plan().stage;
+  const saved = new Map(S.videos.map(v => [v.vid, v]));
   $('#channels').innerHTML = [1, 2, 3].map(s => `<div class="ch ${s === st ? 'now' : ''}">
     <div class="chh"><span>${STAGES[s].weeks} · ${STAGES[s].name}</span>${s === st ? '<span class="pill s' + s + '">지금</span>' : ''}</div>
-    ${CHANNELS[s].map(c => `<b>${esc(c[0])}</b><small>${esc(c[1])}</small>`).join('<div style="height:6px"></div>')}</div>`).join('');
+    ${SHADOW_LIB[s].map(x => { const v = saved.get(x.id); return `<div class="vitem" style="padding:8px 0"><div class="vi" data-act="shLib" data-id="${x.id}" data-t="${esc(x.t)}"><b>${esc(x.t)}</b><small>${esc(x.d)}${v && v.dates.length ? ' · 연습 ' + v.dates.length + '일' : ''}</small></div></div>`; }).join('')}</div>`).join('');
 }
 function renderReco() {
   const st = shRecStage || plan().stage;
   $$('#shRecoSeg button').forEach(b => b.classList.toggle('on', +b.dataset.st === st));
-  $('#shRecoSrc').textContent = STAGES[st].weeks + ' · ' + LEVEL_SOURCES[st].name + '의 최근 영상 중 아직 안 해 본 것을 골라요';
+  $('#shRecoSrc').textContent = STAGES[st].weeks + ' · 문장 단위 일상·비즈니스 대화 영상 중 아직 안 해 본 것을 골라요';
 }
 function renderShadowLists() {
   const v = curVideo();
@@ -1301,7 +1308,7 @@ function shTimerToggle() {
 const RD = { phase: null, tries: [], reading: false, tryStart: 0, tick: null, recog: null, rStart: 0, rEnd: 0, secs: 0, text: '', blocked: false, last: null };
 const paraText = () => (S.readDraft || '').trim();
 function renderRead() {
-  if (!RD.phase) RD.phase = paraText() ? 'ready' : 'edit';
+  if (!RD.phase) RD.phase = 'edit';
   const body = $('#readBody'), ph = RD.phase, n = countWords(paraText());
   const stepCls = k => {
     const order = { edit: 0, ready: 1, retell: 2, collect: 2, manual: 2, result: 3 };
@@ -1309,12 +1316,16 @@ function renderRead() {
   };
   let html = `<div class="steps"><span class="${stepCls(0)}">단락 넣기</span><span class="${stepCls(1)}">1 소리 내 읽기</span><span class="${stepCls(2)}">2 다시 말하기</span><span class="${stepCls(3)}">비교</span></div>`;
   if (ph === 'edit') {
-    html += `<div class="card"><h3>책의 한 단락 붙여넣기</h3>
+    const rst = RD.libStage || plan().stage, done = new Set(S.readDone || []);
+    html += `<div class="card"><h3>읽을거리 고르기 <small>A2~B1 수준으로 다시 쓴 글</small></h3>
+      <div class="seg" style="margin-bottom:8px">${[1, 2, 3].map(x => `<button data-act="rdLibStage" data-st="${x}" class="${x === rst ? 'on' : ''}">${x}단계</button>`).join('')}</div>
+      ${READ_LIB.filter(r => r.st === rst).map(r => `<div class="vitem"><div class="vi" data-act="rdPick" data-id="${r.id}"><b>${esc(r.t)}</b><small>${r.k} · ${countWords(r.x)}단어${done.has(r.id) ? ' · 완료' : ''}</small></div>${done.has(r.id) ? '<span class="pill ok">완료</span>' : ''}</div>`).join('')}</div>
+      <div class="card"><h3>직접 붙여넣기</h3>
       <textarea id="rdInput" style="min-height:180px" placeholder="한 단락 (80~150단어 정도가 적당해요)">${esc(S.readDraft || '')}</textarea>
       <div class="gap"></div><button class="btn" data-act="rdSet">이 단락으로 연습하기</button></div>`;
   } else if (ph === 'ready') {
-    html += `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h3 style="margin:0">단락 <small>${n}단어 · 모르는 단어는 탭</small></h3>
-      <button class="btn ghost sm inline" data-act="rdEdit" ${RD.reading ? 'disabled' : ''}>바꾸기</button></div>
+    html += `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h3 style="margin:0">${S.readSource && READ_LIB.find(x => x.id === S.readSource) ? esc(READ_LIB.find(x => x.id === S.readSource).t) : '단락'} <small>${n}단어 · 모르는 단어는 탭</small></h3>
+      <button class="btn ghost sm inline" data-act="rdEdit" ${RD.reading ? 'disabled' : ''}>다른 글</button></div>
       <div class="para">${paraHTML()}</div></div>
       <div class="card"><h3>1단계 · 소리 내서 읽기 <small>2~3번</small></h3>
       <div class="tries">${RD.tries.map((t, i) => `<div class="res-row"><span>${i + 1}회차 · ${fmtTime(t.secs)}</span><b style="color:${t.wpm >= 100 ? 'var(--ok)' : 'var(--ink)'}">${t.wpm} WPM</b></div>`).join('')}</div>
@@ -1424,6 +1435,7 @@ function rdFinalize(words) {
     wpm: Math.round(words / (RD.secs / 60)), text: RD.text, reads: RD.tries.slice(), paraWords: countWords(paraText()),
     paraStart: paraText().slice(0, 60), reuse, vocabUsed: used.length
   };
+  if (S.readSource) { S.readDone = S.readDone || []; if (!S.readDone.includes(S.readSource)) S.readDone.push(S.readSource); const lr = READ_LIB.find(x => x.id === S.readSource); if (lr) rec.paraStart = lr.t; }
   S.sessions.push(rec); setCheck('read', true); save();
   RD.last = rec; RD.phase = 'result'; renderRead();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1591,6 +1603,7 @@ const A = {
   },
 
   ytLoad: () => ytLoad($('#ytUrl').value),
+  shLib: el => { ytLoad(el.dataset.id, el.dataset.t); window.scrollTo({ top: 0, behavior: 'smooth' }); },
   shRecoStage: el => { shRecStage = +el.dataset.st; renderReco(); },
   shReco: () => { unlockAudio(); recommendVideo(shRecStage || plan().stage); },
   ytPaste: async () => {
@@ -1624,8 +1637,10 @@ const A = {
     save(); renderShadowLists(); toast(`${v.dates.length}일째 기록했어요`);
   },
 
-  rdSet: () => { const t = $('#rdInput').value.trim(); if (countWords(t) < 5) return toast('단락을 붙여넣어 주세요'); S.readDraft = t; save(); RD.tries = []; RD.phase = 'ready'; renderRead(); },
+  rdSet: () => { const t = $('#rdInput').value.trim(); if (countWords(t) < 5) return toast('단락을 붙여넣어 주세요'); S.readDraft = t; S.readSource = null; save(); RD.tries = []; RD.phase = 'ready'; renderRead(); },
   rdEdit: () => { RD.phase = 'edit'; renderRead(); },
+  rdLibStage: el => { RD.libStage = +el.dataset.st; renderRead(); },
+  rdPick: el => { const r = READ_LIB.find(x => x.id === el.dataset.id); if (!r) return; S.readDraft = r.x; S.readSource = r.id; save(); RD.tries = []; RD.phase = 'ready'; renderRead(); window.scrollTo(0, 0); },
   rdTryStart: () => rdTryStart(),
   rdTryEnd: () => rdTryEnd(),
   rdRetell: () => rdStartRetell(),
@@ -1706,7 +1721,7 @@ document.addEventListener('input', e => {
     scriptTimer = setTimeout(() => { const v = curVideo(); if (v) { v.script = e.target.value; save(); } }, 400);
   }
   if (e.target.id === 'vocabSearch') renderVocab();
-  if (e.target.id === 'rdInput') { S.readDraft = e.target.value; save(); }
+  if (e.target.id === 'rdInput') { S.readDraft = e.target.value; S.readSource = null; save(); }
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'spRecToggle') { S.settings.recordSpeak = e.target.checked; save(); }
